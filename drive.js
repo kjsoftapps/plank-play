@@ -7,7 +7,7 @@
 //
 // Saving always merges: Drive and phone are combined, so a new or wiped phone gets its history back.
 {
-const CLIENT_ID = '';   // OAuth client ID (public, not a secret). While empty, the Drive option stays hidden.
+const CLIENT_ID = '624124755963-5lgplumopcj4su6ersi465i2deel8736.apps.googleusercontent.com';   // OAuth client ID (public, not a secret). If emptied, the Drive option is hidden.
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3', UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
