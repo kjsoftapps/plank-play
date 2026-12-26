@@ -849,7 +849,8 @@ $('bRestore').addEventListener('click', () => { try { const d = JSON.parse($('bk
 function toastHome(t) { $('bCopy').textContent = t; setTimeout(() => $('bCopy').textContent = 'Copy backup', 1500); }
 
 /* ---------- Google Drive copy (drive.js) ---------- */
-window.PlankDrive?.init({ get: () => ({ log, best }), set(d) { log = d.log; best = d.best; store.set('pp.log', log); store.set('pp.best', best); renderToday(); if (state === 'stats') renderStats(); }, showStats: () => $('bStats').click() });
+// Any new stats field must be added to both get and set. Names starting with "best" keep the higher number when merging.
+window.PlankDrive?.init({ get: () => ({ log, best }), set(d) { log = d.log; best = d.best || {}; store.set('pp.log', log); store.set('pp.best', best); renderToday(); if (state === 'stats') renderStats(); }, showStats: () => $('bStats').click() });
 
 /* ---------- main loop ---------- */
 function frame(now) {

@@ -17,22 +17,36 @@ const $ = id => document.getElementById(id);
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-let app = null;              // { get() -> {log, best}, set({log, best}) }, supplied by index.html; also showStats()
+let app = null;              // { get() -> stats object with at least log, set(stats) }, supplied by index.html; also showStats()
 let conn = read(KEY);        // { email, fileId, n: planks already in Drive, at: last save time } or null
 let token = null, tokenEnd = 0, busy = false, again = false, error = '';
 
 /* ---------- merging ---------- */
+// Works on whatever the stats object holds, so new fields are saved and restored without changes here.
 const num = v => Number.isFinite(+v) ? +v : 0;
-const okId = v => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
-function clean(d) {          // the file can be edited by hand, so only let well-formed planks through
-  const log = (Array.isArray(d?.log) ? d.log : []).filter(e => e && okId(e.g) && num(e.t) > 0 && num(e.d) > 0).map(e => ({ t: num(e.t), d: num(e.d), g: e.g, s: num(e.s) }));
-  const best = {}; for (const [k, v] of Object.entries(d?.best || {})) if (okId(k) && Number.isFinite(v)) best[k] = v;
-  return { log, best };
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const plain = s => s.replace(/[<>&"'`]/g, '');
+function scrub(v) {          // the file can be edited by hand, and the app puts stats into the page, so strip markup
+  if (typeof v === 'string') return plain(v);
+  if (Array.isArray(v)) return v.map(scrub);
+  if (isObj(v)) return Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [plain(k), scrub(x)]));
+  return v;
+}
+function clean(d) {
+  const { app: _a, version: _v, saved: _s, ...stats } = isObj(d) ? scrub(d) : {};
+  stats.log = (Array.isArray(stats.log) ? stats.log : []).filter(e => isObj(e) && e.g && typeof e.g === 'string' && num(e.t) > 0 && num(e.d) > 0).map(e => ({ ...e, t: num(e.t), d: num(e.d), s: num(e.s) }));
+  return stats;
+}
+// Planks are combined, anything under a name starting with "best" keeps the higher number,
+// and for everything else the phone wins and Drive fills the gaps.
+function blend(mine, theirs, high) {
+  if (mine == null) return theirs;
+  if (isObj(mine) && isObj(theirs)) { const o = { ...theirs }; for (const [k, v] of Object.entries(mine)) o[k] = blend(v, theirs[k], high || k.startsWith('best')); return o; }
+  return high && typeof mine === 'number' && typeof theirs === 'number' ? Math.max(mine, theirs) : mine;
 }
 function merge(mine, theirs) {
-  const seen = new Map(); for (const e of [...theirs.log, ...mine.log]) seen.set(`${e.t}|${e.g}`, e);
-  const best = { ...theirs.best }; for (const [k, v] of Object.entries(mine.best)) best[k] = best[k] == null ? v : Math.max(best[k], v);
-  return { log: [...seen.values()].sort((a, b) => a.t - b.t), best };
+  const seen = new Map(); for (const e of [...(theirs.log || []), ...mine.log]) { const k = `${e.t}|${e.g}`; seen.set(k, { ...seen.get(k), ...e }); }
+  return { ...blend(mine, theirs, false), log: [...seen.values()].sort((a, b) => a.t - b.t) };
 }
 
 /* ---------- sign-in ---------- */
@@ -85,17 +99,17 @@ async function sync() {
   busy = true; again = false; error = ''; conn = conn || { n: 0 }; paint();
   try {
     if (!conn.email) conn.email = (await call(`${API}/about?fields=user(emailAddress)`)).user.emailAddress;
-    let id = await locate();
+    let id = await locate(), all = null;
     if (id) {
       // An unreadable file stops the save instead of being overwritten.
       const theirs = await call(`${API}/files/${id}?alt=media`).catch(e => { throw e instanceof SyntaxError ? new Error(`${FILE} in Drive is damaged, so it was left alone. Delete or repair it, then try again.`) : e; });
-      app.set(merge(app.get(), clean(theirs)));
+      all = merge(app.get(), clean(theirs)); app.set(all);
     } else {
       const parent = await folder('folder', 'PlankPlay', await folder('apps', 'Apps'));
       id = (await call(`${API}/files?fields=id`, json('POST', { name: FILE, mimeType: 'application/json', parents: [parent], appProperties: { plankplay: 'stats' } }))).id;
     }
-    const now = app.get(), n = now.log.length;
-    await call(`${UPLOAD}/files/${id}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'Plank Play', version: 1, saved: new Date().toISOString(), log: now.log, best: now.best }, null, 1) });
+    const now = all ? merge(app.get(), all) : app.get(), n = now.log.length;   // keeps fields this version of the app doesn't know
+    await call(`${UPLOAD}/files/${id}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'Plank Play', version: 1, saved: new Date().toISOString(), ...now }, null, 1) });
     if (conn) { Object.assign(conn, { fileId: id, n, at: Date.now() }); write(KEY, conn); }
   } catch (e) {
     if (e.status === 401) token = null;
