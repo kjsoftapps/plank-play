@@ -243,7 +243,7 @@ addEventListener('mousemove', e => { if (gotSensor || e.sourceCapabilities?.fire
 /* ---------- sound ---------- */
 let ac;
 function tone(f, d = 0.15, type = 'sine', vol = 0.2, delay = 0) {
-  if (!S.snd) return;
+  if (!S.snd || state === 'home' || state === 'setup' || state === 'stats') return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + delay;
@@ -263,6 +263,37 @@ function say(text) { if (!S.voice || !window.speechSynthesis) return; try { spee
 function circle(c, x, y, r, fill) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); }
 function star(c, x, y, r, fill) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fillStyle = fill; c.fill(); }
 function sky(c, w, h, top, bot) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, top); g.addColorStop(1, bot); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+
+function wrapText(c, text, x, y, maxW, lh) { const words = text.split(' '); let line = ''; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (c.measureText(t).width > maxW && line) { c.fillText(line, x, y); line = wd; y += lh; } else line = t; } c.fillText(line, x, y); }
+function arrowGlyph(c, x, y, d, s, col) {
+  c.save(); c.translate(x, y); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 4;
+  if (d[0] === 't') { const k = d === 'tr' ? 1 : -1; c.beginPath(); c.arc(0, 0, s * 0.8, -Math.PI / 2 - k * 1.2, -Math.PI / 2 + k * 1.2, k < 0); c.stroke(); c.translate(Math.sin(1.2) * s * 0.8 * k, -Math.cos(1.2) * s * 0.8); c.rotate(k * 1.2 + (k > 0 ? 0 : Math.PI)); c.beginPath(); c.moveTo(6, 0); c.lineTo(-3, -6); c.lineTo(-3, 6); c.fill(); }
+  else { c.rotate({ r: 0, d: Math.PI / 2, l: Math.PI, u: -Math.PI / 2 }[d]); c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.5, -s * 0.75); c.lineTo(-s * 0.5, s * 0.75); c.fill(); }
+  c.restore();
+}
+const SKY = [
+  { name: 'Big Dipper', m: 'Part of the Great Bear. Its two end stars point the way to the North Star.', p: [[-.45,-.1],[-.25,-.15],[-.08,-.08],[.08,0],[.12,.2],[.4,.22],[.42,.02]], l: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]] },
+  { name: 'Cassiopeia', m: 'A vain queen of myth, placed in the sky on her throne, which swings upside down half the night.', p: [[-.45,-.1],[-.22,.15],[0,-.05],[.22,.18],[.45,-.12]], l: [[0,1],[1,2],[2,3],[3,4]] },
+  { name: 'Orion', m: 'The great hunter. The three stars of his belt are some of the easiest to find in winter.', p: [[-.2,-.35],[.22,-.32],[-.08,0],[0,.02],[.08,.04],[-.22,.4],[.25,.38],[0,-.48]], l: [[7,0],[7,1],[0,2],[1,4],[2,3],[3,4],[2,5],[4,6]] },
+  { name: 'Cygnus', m: 'The swan, flying down the Milky Way with wings spread. Also called the Northern Cross.', p: [[0,-.45],[0,-.15],[0,.15],[0,.45],[-.35,-.05],[.35,-.25]], l: [[0,1],[1,2],[2,3],[4,1],[1,5]] },
+  { name: 'Lyra', m: 'The lyre of Orpheus, whose music could charm stones. Its bright star Vega was once the pole star.', p: [[0,-.4],[-.08,-.15],[.1,-.12],[-.15,.25],[.05,.3]], l: [[0,1],[0,2],[1,2],[1,3],[2,4],[3,4]] },
+  { name: 'Scorpius', m: 'The scorpion sent after Orion. The two never share the sky: one rises as the other sets.', p: [[-.45,-.35],[-.35,-.2],[-.42,-.05],[-.2,-.1],[0,0],[.1,.15],[.15,.3],[.05,.42],[-.08,.45],[-.15,.38]], l: [[0,1],[2,1],[1,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9]] },
+  { name: 'Leo', m: 'The lion. The backward question mark of its mane is called the Sickle.', p: [[-.4,-.3],[-.3,-.4],[-.15,-.35],[-.15,-.15],[-.3,0],[-.2,.15],[.3,.05],[.45,.15],[.3,.3]], l: [[0,1],[1,2],[2,3],[3,4],[4,5],[3,6],[6,7],[7,8],[8,5]] },
+  { name: 'Pegasus', m: 'The winged horse. Its Great Square is a big empty box of sky on autumn nights.', p: [[-.25,-.25],[.25,-.25],[.25,.25],[-.25,.25],[.45,.4],[-.45,-.45]], l: [[0,1],[1,2],[2,3],[3,0],[2,4],[0,5]] },
+  { name: 'Crux', m: 'The Southern Cross, the smallest constellation, used by sailors to find south.', p: [[0,-.4],[0,.4],[-.3,0],[.25,-.05],[.1,.15]], l: [[0,1],[2,3]] },
+  { name: 'Gemini', m: 'The twins Castor and Pollux, who chose to share their fate side by side.', p: [[-.3,-.45],[.1,-.45],[-.25,0],[.1,0],[-.3,.4],[.15,.4]], l: [[0,2],[2,4],[1,3],[3,5],[0,1]] },
+  { name: 'Draco', m: 'The dragon that guarded the golden apples, winding between the two bears.', p: [[.4,-.4],[.3,-.45],[.25,-.35],[.35,-.3],[.15,-.15],[-.1,-.1],[-.25,.05],[-.2,.25],[0,.35],[.2,.4]], l: [[0,1],[1,2],[2,3],[3,0],[2,4],[4,5],[5,6],[6,7],[7,8],[8,9]] },
+  { name: 'Taurus', m: 'The bull charging at Orion. The V of its face is a real star cluster, the Hyades.', p: [[-.45,-.4],[-.1,-.05],[0,.05],[.1,0],[.45,-.35],[.2,.25]], l: [[0,1],[1,2],[2,3],[3,4],[2,5]] },
+];
+const ZEN = [
+  { name: 'Circle', f: t => [Math.cos(t * TAU - Math.PI / 2) * 0.6, Math.sin(t * TAU - Math.PI / 2) * 0.6] },
+  { name: 'Wave', f: t => [-0.8 + t * 1.6, Math.sin(t * TAU * 1.5) * 0.45] },
+  { name: 'Spiral', f: t => { const a = t * TAU * 2.5, r = 0.1 + t * 0.65; return [Math.cos(a) * r, Math.sin(a) * r]; } },
+  { name: 'Figure eight', f: t => [Math.sin(t * TAU) * 0.7, Math.sin(t * TAU * 2) * 0.45] },
+  { name: 'Square', f: t => { const s = (t * 4) % 4, k = Math.floor(s), u = s - k, c = [[-.6,-.6],[.6,-.6],[.6,.6],[-.6,.6],[-.6,-.6]]; return [c[k][0] + (c[k + 1][0] - c[k][0]) * u, c[k][1] + (c[k + 1][1] - c[k][1]) * u]; } },
+  { name: 'Ripples', f: t => { const r = 0.25 + Math.floor(t * 3) * 0.22, a = (t * 3 % 1) * TAU; return [Math.cos(a) * r, Math.sin(a) * r]; } },
+];
+const EFFECTS = ['Potion of Mild Levitation (about one inch)', 'Elixir of Endless Hiccups', 'Draught of Talking to Pigeons', 'Tonic of Glowing Eyebrows', 'Philter of Perfect Toast', 'Essence of Iron Core', 'Syrup of Speaking Only in Rhymes', 'Brew of Very Loud Whistling', 'Tincture of Tiny Thunderclouds', 'Cordial of Cat Opinions'];
 
 /* ---------- games ---------- */
 // each game: init(w,h), update(dt,i,w,h,el), draw(c,w,h,i,el), score(), unit
@@ -479,7 +510,186 @@ const GAMES = [
   },
   score() { return this.n; }
 },
+{
+  id: 'stars', name: 'Stargazer', level: 'Beginner · hold still', unit: 'constellations',
+  desc: 'Hold the telescope steady for a 15 second long exposure. Stars streak if you wobble. Each clean photo links a constellation and adds it to your sky collection.',
+  init(w, h) {
+    this.sky = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: rnd(0.5, 1.8), tw: rnd(0, 6) }));
+    this.exp = 0; this.wob = 0; this.px = 0; this.py = 0; this.n = 0; this.showT = 0;
+    this.got = this.real ? store.get('pp.sky', []) : []; this.pick();
+  },
+  pick() { const left = SKY.filter(c => !this.got.includes(c.name)); this.cur = (left.length ? left : SKY)[Math.floor(rnd(0, (left.length ? left : SKY).length))]; },
+  update(dt, i) {
+    const v = Math.hypot(i.x - this.px, i.y - this.py) / Math.max(dt, 0.001); this.px = i.x; this.py = i.y;
+    this.wob += (v - this.wob) * Math.min(1, dt * 4);
+    if (this.showT > 0) { this.showT -= dt; if (this.showT <= 0) this.pick(); return; }
+    this.steady = Math.hypot(i.x, i.y) < 0.35 && this.wob < 0.6;
+    if (this.steady) this.exp += dt / 15; else this.exp = Math.max(0, this.exp - dt * 0.15);
+    if (this.exp >= 1) { this.exp = 0; this.n++; this.showT = 7; sfx.bloom(); if (this.real && !this.got.includes(this.cur.name)) { this.got.push(this.cur.name); store.set('pp.sky', this.got); } }
+  },
+  draw(c, w, h, i, el) {
+    sky(c, w, h, '#03040f', '#141a3d');
+    const st = Math.min(30, this.wob * 22), ang = Math.atan2(i.y, i.x);
+    c.strokeStyle = '#ffffffcc'; c.lineCap = 'round';
+    this.sky.forEach(s => { const x = s.x * w, y = s.y * h; c.globalAlpha = 0.5 + Math.sin(el * 2 + s.tw) * 0.3; c.lineWidth = s.r * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(ang) * st + 0.01, y + Math.sin(ang) * st); c.stroke(); });
+    c.globalAlpha = 1;
+    const S2 = Math.min(w, h) * 0.75, cx = w / 2, cy = h / 2, P = this.cur.p.map(([x, y]) => [cx + x * S2, cy + y * S2]);
+    const prog = this.showT > 0 ? 1 : this.exp, segs = this.cur.l.length * prog;
+    c.strokeStyle = '#9ec9ff'; c.lineWidth = 2;
+    this.cur.l.forEach(([a, b], k) => { const f = clamp(segs - k, 0, 1); if (f <= 0) return; c.beginPath(); c.moveTo(P[a][0], P[a][1]); c.lineTo(P[a][0] + (P[b][0] - P[a][0]) * f, P[a][1] + (P[b][1] - P[a][1]) * f); c.stroke(); });
+    P.forEach(([x, y]) => { circle(c, x, y, 4 + prog * 3, '#fff'); circle(c, x, y, 10 + prog * 6, 'rgba(160,200,255,.15)'); });
+    // viewfinder
+    const R = Math.min(w, h) * 0.12, vx = cx + i.x * Math.min(w, h) * 0.3, vy = cy + i.y * Math.min(w, h) * 0.3;
+    c.strokeStyle = this.steady ? '#5fe0c1' : '#ffffff88'; c.lineWidth = 3; c.beginPath(); c.arc(vx, vy, R, 0, TAU); c.stroke();
+    c.beginPath(); c.moveTo(vx - R - 10, vy); c.lineTo(vx - R * 0.4, vy); c.moveTo(vx + R * 0.4, vy); c.lineTo(vx + R + 10, vy); c.moveTo(vx, vy - R - 10); c.lineTo(vx, vy - R * 0.4); c.moveTo(vx, vy + R * 0.4); c.lineTo(vx, vy + R + 10); c.stroke();
+    c.strokeStyle = '#ffd166'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, Math.min(w, h) * 0.12 + 14, -Math.PI / 2, -Math.PI / 2 + TAU * this.exp); c.stroke();
+    c.textAlign = 'center'; c.fillStyle = '#fff';
+    if (this.showT > 0) {
+      c.font = '800 30px Rubik,sans-serif'; c.fillText(this.cur.name, cx, h - 110);
+      c.font = '400 17px Rubik,sans-serif'; c.fillStyle = '#d7d0f0'; wrapText(c, this.cur.m, cx, h - 80, w - 40, 22);
+    } else { c.font = '600 15px Rubik,sans-serif'; c.fillStyle = '#b9aed6'; c.fillText(this.real ? `${this.got.length} of ${SKY.length} in your sky · exposing ${Math.round(this.exp * 100)}%` : '', cx, h - 30); }
+  },
+  score() { return this.n; }
+},
+{
+  id: 'zen', name: 'Zen Garden', level: 'Medium · slow, precise', unit: 'patterns',
+  desc: 'Rake a pattern into the sand by following the dotted path slowly. The path only moves forward while your rake is on it. Slow control is harder than it looks.',
+  init(w, h) {
+    this.W = w; this.H = h; this.sand = document.createElement('canvas'); this.sand.width = w; this.sand.height = h; this.sc = this.sand.getContext('2d');
+    this.sc.fillStyle = '#e6d3a8'; this.sc.fillRect(0, 0, w, h); for (let k = 0; k < w * h / 60; k++) { this.sc.fillStyle = Math.random() < 0.5 ? '#d9c393' : '#f1e2bd'; this.sc.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
+    this.rocks = [[0.12, 0.2, 26], [0.88, 0.8, 34], [0.85, 0.18, 18]];
+    this.k = Math.floor(rnd(0, ZEN.length)); this.t = 0; this.n = 0; this.last = null; this.flash = 0;
+  },
+  pos(x, y) { return [this.W / 2 + x * this.W * 0.4, this.H / 2 + y * this.H * 0.36]; },
+  update(dt, i) {
+    const P = ZEN[this.k].f, [tx, ty] = P(Math.min(1, this.t)), [cx, cy] = this.pos(i.x, i.y);
+    this.on = Math.hypot(i.x - tx, (i.y - ty) * 0.9) < 0.13;
+    if (this.on) this.t += dt * 0.06;
+    const sc = this.sc; if (this.last) { sc.lineCap = 'round'; for (let o = -8; o <= 8; o += 8) { sc.strokeStyle = o ? '#c9b07a' : '#b89c63'; sc.lineWidth = 3; sc.beginPath(); sc.moveTo(this.last[0] + o, this.last[1]); sc.lineTo(cx + o, cy); sc.stroke(); } }
+    this.last = [cx, cy];
+    if (this.t >= 1) { this.n++; sfx.bloom(); this.flash = 1.5; this.t = 0; this.k = (this.k + 1 + Math.floor(rnd(0, ZEN.length - 1))) % ZEN.length; sc.fillStyle = 'rgba(230,211,168,.6)'; sc.fillRect(0, 0, this.W, this.H); }
+    this.flash -= dt;
+  },
+  draw(c, w, h, i) {
+    if (w !== this.W || h !== this.H) { c.fillStyle = '#e6d3a8'; c.fillRect(0, 0, w, h); }
+    c.drawImage(this.sand, 0, 0);
+    this.rocks.forEach(([x, y, r]) => { c.fillStyle = '#d2bb86'; c.beginPath(); c.ellipse(x * w, y * h, r * 1.8, r * 1.3, 0, 0, TAU); c.fill(); circle(c, x * w, y * h, r, '#6b6560'); circle(c, x * w - r * 0.3, y * h - r * 0.3, r * 0.4, '#8a847e'); });
+    const P = ZEN[this.k].f;
+    for (let s = this.t; s <= 1; s += 0.012) { const [x, y] = this.pos(...P(s)); circle(c, x, y, 3, '#7a6a4a88'); }
+    const [tx, ty] = this.pos(...P(Math.min(1, this.t))); circle(c, tx, ty, 16, this.on ? '#5fe0c1aa' : '#ff6b4a99');
+    const [rx, ry] = this.pos(i.x, i.y); c.strokeStyle = '#5a3d1e'; c.lineWidth = 5; c.beginPath(); c.moveTo(rx - 14, ry); c.lineTo(rx + 14, ry); c.stroke(); c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + 10, ry + 34); c.stroke();
+    c.fillStyle = '#3d2b14'; c.textAlign = 'center'; c.font = '600 16px Rubik,sans-serif'; c.fillText(`${ZEN[this.k].name} · ${Math.round(this.t * 100)}%`, w / 2, h - 24);
+    if (this.flash > 0) { c.font = '800 30px Rubik,sans-serif'; c.fillText('Pattern complete', w / 2, h * 0.3); }
+  },
+  score() { return this.n; }
+},
+{
+  id: 'cauldron', name: 'Cauldron', level: 'Active · circles', unit: 'potions',
+  desc: 'Stir the potion by tilting the board around in circles, clockwise or counter-clockwise as the recipe says. Four steps brew a potion with a silly effect.',
+  init() { this.n = 0; this.turns = 0; this.newRecipe(); this.last = null; this.spin = 0; this.showT = 0; this.bub = []; },
+  newRecipe() { this.rec = Array.from({ length: 4 }, () => ({ dir: Math.random() < 0.5 ? 1 : -1, turns: Math.floor(rnd(1, 4)) })); this.step = 0; this.prog = 0; this.hue = rnd(0, 360); },
+  update(dt, i) {
+    this.bub.forEach(b => { b.y -= dt * 40; b.a -= dt; }); this.bub = this.bub.filter(b => b.a > 0);
+    if (this.showT > 0) { this.showT -= dt; if (this.showT <= 0) this.newRecipe(); return; }
+    const m = Math.hypot(i.x, i.y);
+    if (m > 0.4) {
+      const a = Math.atan2(i.y, i.x);
+      if (this.last != null) { const d = Math.atan2(Math.sin(a - this.last), Math.cos(a - this.last)); if (Math.abs(d) < 1.2) { const s = this.rec[this.step]; this.prog = Math.max(0, this.prog + d * s.dir); this.spin += d; if (d * s.dir > 0) this.turns += Math.abs(d) / TAU; if (Math.random() < Math.abs(d) * 3) this.bub.push({ x: rnd(-0.6, 0.6), y: 0, a: 1 }); } }
+      this.last = a;
+    } else this.last = null;
+    const s = this.rec[this.step];
+    if (this.prog / TAU >= s.turns) { sfx.good(); this.step++; this.prog = 0; this.hue = (this.hue + 70) % 360; if (this.step >= 4) { this.n++; this.showT = 4; this.fx = EFFECTS[Math.floor(rnd(0, EFFECTS.length))]; sfx.fanfare(); } }
+  },
+  draw(c, w, h, i) {
+    sky(c, w, h, '#1b1226', '#3a2140');
+    const cx = w / 2, cy = h * 0.55, R = Math.min(w, h) * 0.32;
+    c.fillStyle = '#ff7b2933'; c.beginPath(); c.ellipse(cx, cy + R * 0.95, R * 0.9, R * 0.25, 0, 0, TAU); c.fill();
+    c.fillStyle = '#222'; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI); c.fill(); c.fillRect(cx - R, cy - 6, 2 * R, 12);
+    c.fillStyle = `hsl(${this.hue},70%,45%)`; c.beginPath(); c.ellipse(cx, cy, R * 0.92, R * 0.3, 0, 0, TAU); c.fill();
+    c.strokeStyle = `hsl(${this.hue},80%,70%)`; c.lineWidth = 3; for (let k = 0; k < 3; k++) { c.beginPath(); c.ellipse(cx, cy, R * (0.25 + k * 0.22), R * (0.08 + k * 0.07), 0, this.spin + k, this.spin + k + 2); c.stroke(); }
+    this.bub.forEach(b => circle(c, cx + b.x * R, cy - b.y, 6 * b.a + 2, `hsla(${this.hue},80%,75%,${b.a})`));
+    const sx = cx + i.x * R * 0.8, sy = cy + i.y * R * 0.25; c.strokeStyle = '#a0784a'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + 30, sy - R * 0.9); c.stroke();
+    c.textAlign = 'center'; c.fillStyle = '#fff';
+    if (this.showT > 0) { c.font = '800 28px Rubik,sans-serif'; c.fillText('Brewed!', cx, h * 0.2); c.font = '600 19px Rubik,sans-serif'; c.fillStyle = '#ffd166'; wrapText(c, this.fx, cx, h * 0.2 + 34, w - 40, 24); return; }
+    const s = this.rec[this.step];
+    c.font = '800 30px Rubik,sans-serif'; c.fillText(`Stir ${s.dir > 0 ? 'clockwise ↻' : 'counter-clockwise ↺'}`, cx, h * 0.2);
+    c.font = '600 18px Rubik,sans-serif'; c.fillStyle = '#d7d0f0'; c.fillText(`${Math.min(s.turns, this.prog / TAU).toFixed(1)} of ${s.turns} turn${s.turns > 1 ? 's' : ''} · step ${this.step + 1} of 4`, cx, h * 0.2 + 30);
+    c.fillStyle = '#ffffff33'; c.fillRect(cx - 120, h * 0.2 + 44, 240, 8); c.fillStyle = '#5fe0c1'; c.fillRect(cx - 120, h * 0.2 + 44, 240 * Math.min(1, this.prog / TAU / s.turns), 8);
+    if (Math.hypot(i.x, i.y) < 0.4) { c.fillStyle = '#b9aed6'; c.font = '400 15px Rubik,sans-serif'; c.fillText('Tilt further out to stir', cx, h - 30); }
+  },
+  score() { return this.n; }
+},
+{
+  id: 'beat', name: 'Beat Tilt', level: 'Active · rhythm, all directions', unit: 'pts',
+  desc: 'Arrows fall toward the line on the beat. Be tilted that way (or twisted, for the curly arrows) as each one lands. The tempo slowly climbs.',
+  init() { this.t = 0; this.nb = 0.5; this.bi = 0; this.notes = []; this.n = 0; this.combo = 0; this.msg = ''; this.mt = 0; this.pulse = 0; },
+  update(dt, i) {
+    this.t += dt; this.mt -= dt; this.pulse -= dt * 3;
+    const bpm = 72 + Math.min(40, this.t / 8), bl = 60 / bpm;
+    while (this.nb <= this.t) {
+      if (this.real) { tone(55, 0.18, 'sine', 0.35); if (this.bi % 2) tone(3200, 0.03, 'square', 0.025); const mel = [220, 262, 294, 330, 392, 440]; if (this.bi % 2 === 0) tone(mel[(this.bi * 7 + Math.floor(this.bi / 8)) % mel.length], 0.25, 'triangle', 0.07); }
+      this.pulse = 1;
+      if (this.bi % 2 === 0 && this.bi > 2) { const D = Math.random() < 0.22 ? (Math.random() < 0.5 ? 'tl' : 'tr') : ['l', 'r', 'u', 'd'][Math.floor(rnd(0, 4))]; this.notes.push({ at: this.nb + 3 * bl, d: D, born: this.nb }); }
+      this.nb += bl; this.bi++;
+    }
+    const val = { l: -i.x, r: i.x, u: -i.y, d: i.y, tl: -i.yaw, tr: i.yaw };
+    this.notes.forEach(n => {
+      if (n.res) return; const e = this.t - n.at;
+      if (Math.abs(e) < 0.4 && val[n.d] > 0.55) { n.res = Math.abs(e) < 0.18 ? 'perfect' : 'good'; this.combo++; this.n += (n.res === 'perfect' ? 3 : 1) + Math.floor(this.combo / 5); this.msg = n.res; this.mt = 0.6; sfx.good(); }
+      else if (e > 0.4) { n.res = 'miss'; this.combo = 0; this.msg = 'miss'; this.mt = 0.6; }
+    });
+    this.notes = this.notes.filter(n => this.t - n.at < 1);
+  },
+  draw(c, w, h, i) {
+    c.fillStyle = '#1a1033'; c.fillRect(0, 0, w, h); c.fillStyle = `rgba(255,107,74,${Math.max(0, this.pulse) * 0.12})`; c.fillRect(0, 0, w, h);
+    const L = ['l', 'u', 'd', 'r', 'tl', 'tr'], lx = d => w * (0.1 + L.indexOf(d) * 0.16), hy = h * 0.72;
+    L.forEach(d => { c.fillStyle = '#ffffff0d'; c.fillRect(lx(d) - w * 0.07, 0, w * 0.14, h); });
+    c.strokeStyle = '#5fe0c1'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, hy); c.lineTo(w, hy); c.stroke();
+    const val = { l: -i.x, r: i.x, u: -i.y, d: i.y, tl: -i.yaw, tr: i.yaw };
+    L.forEach(d => { const on = val[d] > 0.55; circle(c, lx(d), hy, 26, on ? '#5fe0c1' : '#2a1a4d'); arrowGlyph(c, lx(d), hy, d, 14, on ? '#11222a' : '#6f5fa0'); });
+    this.notes.forEach(n => { if (n.res && n.res !== 'miss') return; const f = (this.t - n.born) / (n.at - n.born), y = f * hy; c.globalAlpha = n.res === 'miss' ? 0.3 : 1; circle(c, lx(n.d), y, 24, n.d[0] === 't' ? '#ffd166' : '#ff6b4a'); arrowGlyph(c, lx(n.d), y, n.d, 14, '#fff'); c.globalAlpha = 1; });
+    c.textAlign = 'center'; c.fillStyle = this.msg === 'miss' ? '#ff6b4a' : '#ffd166'; c.font = '800 30px Rubik,sans-serif'; if (this.mt > 0) c.fillText(this.msg, w / 2, hy + 70);
+    if (this.combo > 2) { c.fillStyle = '#fff'; c.font = '600 18px Rubik,sans-serif'; c.fillText(`combo ${this.combo}`, w / 2, hy + 100); }
+  },
+  score() { return this.n; }
+},
+{
+  id: 'pose', name: 'Pose Match', level: 'Active · move then hold', unit: 'poses',
+  desc: 'Move your dot onto the target pose (some need a twist too) and hold it there for 3 seconds. Ten poses make a round, graded with stars by how quickly you finish.',
+  init() { this.k = 0; this.held = 0; this.rt = 0; this.n = 0; this.round = 1; this.msg = ''; this.mt = 0; this.newPose(); },
+  newPose() { const kind = Math.floor(rnd(0, 3)), a = rnd(0, TAU), m = rnd(0.45, 0.8); this.tg = { x: kind === 1 ? 0 : Math.cos(a) * m, y: kind === 1 ? 0 : Math.sin(a) * m, yaw: kind === 0 ? 0 : (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.8) }; },
+  update(dt, i) {
+    this.rt += dt; this.mt -= dt;
+    this.ok = Math.hypot(i.x - this.tg.x, i.y - this.tg.y) < 0.2 && Math.abs(i.yaw - this.tg.yaw) < 0.25;
+    this.held = this.ok ? this.held + dt : Math.max(0, this.held - dt * 2);
+    if (this.ok && Math.floor(this.held) !== Math.floor(this.held - dt) && this.held < 3) sfx.tick();
+    if (this.held >= 3) {
+      this.n++; this.k++; this.held = 0; sfx.good(); this.newPose();
+      if (this.k >= 10) { const s = this.rt < 75 ? 3 : this.rt < 120 ? 2 : 1; this.msg = `Round ${this.round}: ${'★'.repeat(s)}${'☆'.repeat(3 - s)}`; this.mt = 3; sfx.fanfare(); this.round++; this.k = 0; this.rt = 0; }
+    }
+  },
+  draw(c, w, h, i) {
+    c.fillStyle = '#16223f'; c.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h * 0.55, R = Math.min(w, h) * 0.34;
+    c.strokeStyle = '#2d3d66'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
+    const yawArc = (v, col, lw, r) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + v * 1.2, v < 0); c.stroke(); };
+    if (Math.abs(this.tg.yaw) > 0.01) yawArc(this.tg.yaw, '#ffd16655', 22, R + 26);
+    yawArc(i.yaw, '#ffd166', 8, R + 26);
+    const tx = cx + this.tg.x * R, ty = cy + this.tg.y * R;
+    c.strokeStyle = '#5fe0c1'; c.lineWidth = 3; c.setLineDash([6, 6]); c.beginPath(); c.arc(tx, ty, R * 0.2, 0, TAU); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = '#5fe0c1'; c.lineWidth = 8; c.beginPath(); c.arc(tx, ty, R * 0.2 + 8, -Math.PI / 2, -Math.PI / 2 + TAU * this.held / 3); c.stroke();
+    circle(c, cx + i.x * R, cy + i.y * R, 16, this.ok ? '#5fe0c1' : '#fff');
+    c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = '600 18px Rubik,sans-serif';
+    c.fillText(`Pose ${this.k + 1} of 10${Math.abs(this.tg.yaw) > 0.01 ? ' · twist ' + (this.tg.yaw < 0 ? 'left' : 'right') + ' too' : ''}`, cx, h * 0.12 + 40);
+    if (this.ok) { c.font = '800 54px Rubik,sans-serif'; c.fillStyle = '#5fe0c1'; c.fillText(Math.ceil(3 - this.held), cx, h - 40); }
+    if (this.mt > 0) { c.font = '800 34px Rubik,sans-serif'; c.fillStyle = '#ffd166'; c.fillText(this.msg, cx, h * 0.12 + 80); }
+  },
+  score() { return this.n; }
+},
 ];
+// menu order: gentle first, active last
+const ORDER = ['pond', 'stars', 'rope', 'glide', 'balloon', 'marble', 'firefly', 'zen', 'light', 'cauldron', 'pose', 'cmd', 'beat'];
+GAMES.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 /* ---------- stats ---------- */
 let log = store.get('pp.log', []);          // [{t: start ms, d: seconds, g: game id, s: score}]
@@ -530,7 +740,7 @@ function exitFull() { try { screen.orientation?.unlock?.(); if (document.fullscr
 function startGame() {
   askPermission(); goFull(); getWake();
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
-  game = Object.create(GAMES[sel]); show('play'); resize(); game.init(W, H); el = 0; nextMs = 30;
+  game = Object.create(GAMES[sel]); game.real = true; show('play'); resize(); game.init(W, H); el = 0; nextMs = 30;
   $('hScore').textContent = ''; $('hBest').textContent = best[game.id] != null ? `best ${best[game.id]}` : '';
   $('hGoal').textContent = S.dur ? `goal ${fmt(S.dur)}` : 'open plank'; $('hClock').textContent = '0:00'; $('hBar').style.width = 0;
   countdown();

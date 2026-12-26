@@ -1,5 +1,5 @@
 // Network first, cache fallback, so updates show up right away but it still works offline.
-const C = 'plank-play-v1';
+const C = 'plank-play-v2';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png']))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
