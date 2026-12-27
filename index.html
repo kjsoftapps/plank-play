@@ -18,7 +18,8 @@ button:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 button.go{background:var(--coral);color:#fff;font-weight:800;font-size:20px}
 button.ghost{background:transparent;border:2px solid #4a3a73}
 h1{font-size:40px;line-height:1.05;margin:0;font-weight:800}
-.logo{flex:none}.ttl{flex:1;min-width:0}
+.logo{flex:none;margin:0 -6px 0 -8px}.ttl{flex:1}.ttl .today{white-space:nowrap}
+@media (max-height:500px){.logo{width:56px;height:56px}}
 h2{font-size:28px;line-height:1.1;margin:0 0 6px;font-weight:800}
 .scr{position:fixed;inset:0;overflow-y:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:none}
 .scr.on{display:block}
