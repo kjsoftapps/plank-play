@@ -24,7 +24,18 @@ h2{font-size:28px;line-height:1.1;margin:0 0 6px;font-weight:800}
 .scr{position:fixed;inset:0;overflow-y:auto;padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:none}
 .scr.on{display:block}
 .wrap{max-width:980px;margin:0 auto}
-.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px;max-width:640px}
+.acts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 4px;min-height:84px;line-height:1.15;text-align:center}
+.acts b{font-size:16px}.acts small{font-size:13px;opacity:.75}
+.fbar{display:flex;gap:8px;margin-bottom:12px}
+.fbar #fBtn{flex:1;display:flex;align-items:center;gap:8px;text-align:left;background:#0f0820;border:2px solid #4a3a73;max-width:640px}
+.fbar #fBtn #fSum{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbar .cnt{font-size:13px;color:var(--dim)}
+.fpanel{background:var(--bg2);border-radius:18px;padding:12px 14px 14px;margin:-4px 0 14px;max-width:640px}
+.fpanel .fl{font-weight:600;margin-top:6px}.fpanel .chips{margin:6px 0 8px}.fpanel .chips button{background:#3b2a66}.fpanel .chips button.sel{background:var(--mint)}
+.fpanel label{border:0;padding:8px 0}
+@media(max-width:420px){h1{font-size:34px}}
 .today{color:var(--dim)}.today b{color:var(--mint);font-size:22px}
 .nav{display:flex;gap:8px;flex-wrap:wrap}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
@@ -118,10 +129,20 @@ textarea{width:100%;height:90px;background:#0f0820;color:var(--ink);border:1px s
 <section class="scr on" id="home"><div class="wrap">
   <div class="top">
     <img class="logo" src="logo-192.png" alt="" width="76" height="76"><div class="ttl"><h1>Plank Play</h1><div class="today">Today <b id="todayT">0:00</b> &nbsp;·&nbsp; this week <span id="weekT">0:00</span></div></div>
-    <div class="nav"><button class="go" id="bShuf">Random mode</button><button id="bStats">Stats</button><button id="bSet">Calibrate &amp; settings</button></div>
+  </div>
+  <div class="acts">
+    <button class="go" id="bShuf"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3c4 0 6 10 10 10h5M18 14l3 3-3 3M3 17h3c1.6 0 2.8-1.6 3.9-3.6M13.4 9.6C14.4 8.2 15.4 7 16 7h5M18 4l3 3-3 3"/></svg><b>Random mix</b><small>games rotate</small></button>
+    <button id="bStats"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg><b>Stats</b><small>your progress</small></button>
+    <button id="bSet"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><b>Calibrate</b><small>&amp; settings</small></button>
   </div>
   <button class="ghost" id="bDriveHome" style="display:none;margin-bottom:14px"></button>
-  <div class="filters"><div class="chips" id="fD"></div><div class="chips" id="fM"></div></div>
+  <div class="fbar"><button id="fBtn" aria-expanded="false" aria-controls="fPanel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><span id="fSum">Filter games</span><span class="cnt" id="fCnt"></span><span aria-hidden="true">▾</span></button><button class="ghost" id="fClr" hidden>Clear</button></div>
+  <div class="fpanel" id="fPanel" hidden>
+    <div class="fl">Difficulty</div><div class="chips" id="fD"></div>
+    <div class="fl">Motions <span class="note">pick one or more · shows games that use all of them</span></div><div class="chips" id="fM"></div>
+    <label>★ Favorites only<input type="checkbox" id="fFav"></label>
+    <button class="go" id="fDone" style="width:100%;margin-top:12px"></button>
+  </div>
   <div class="grid" id="games"></div>
   <p class="note" id="fNone" hidden>No games match these filters.</p>
   <p class="note">Tap a game to set it up. Mount the phone on the board, get into your plank, then press Start. During a game, tap anywhere to pause.</p>
@@ -884,7 +905,10 @@ function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.t
 function home() { state = 'home'; shuf = null; $('next').classList.remove('on'); show('home'); renderToday(); exitFull(); releaseWake(); }
 
 // game menu cards with live mini previews
-S.fav = S.fav || []; S.filt = Object.assign({ d: 'all', m: 'any' }, S.filt || {});
+S.fav = S.fav || []; S.filt = Object.assign({ d: 'all', m: [], fav: false }, S.filt || {});
+// older saves kept one motion as a string and favorites as a difficulty
+if (!Array.isArray(S.filt.m)) S.filt.m = S.filt.m && S.filt.m !== 'any' ? [S.filt.m] : [];
+if (S.filt.d === 'fav') { S.filt.d = 'all'; S.filt.fav = true; }
 const oriLabel = g => g.oris.length > 1 ? 'portrait or landscape' : g.oris[0] === 'l' ? 'landscape only' : 'portrait only';
 $('games').innerHTML = GAMES.map((g, k) => `<div class="card" role="button" tabindex="0" data-k="${k}"><canvas width="420" height="220"></canvas><button class="fav" data-f="${g.id}" aria-label="Favorite ${g.name}"></button><div class="t"><b>${g.name}</b><small>${g.desc.split('. ')[0]}.</small><span class="lv">${g.level}</span><span class="ob">${oriLabel(g)}</span></div></div>`).join('');
 const cards = [...document.querySelectorAll('.card')];
@@ -892,17 +916,30 @@ const previews = cards.map(b => { const g = Object.create(GAMES[b.dataset.k]); c
 cards.forEach(b => { b.addEventListener('click', e => { if (!e.target.closest('.fav')) openSetup(+b.dataset.k); }); b.addEventListener('keydown', e => { if (e.key === 'Enter') openSetup(+b.dataset.k); }); });
 function paintFavs() { document.querySelectorAll('.fav').forEach(f => { const on = S.fav.includes(f.dataset.f); f.textContent = on ? '★' : '☆'; f.setAttribute('aria-pressed', on); }); }
 document.querySelectorAll('.fav').forEach(f => f.addEventListener('click', () => { const id = f.dataset.f; S.fav = S.fav.includes(id) ? S.fav.filter(x => x !== id) : [...S.fav, id]; saveS(); paintFavs(); applyFilter(); }));
-const FD = [['all', 'All'], ['fav', '★ Favorites'], ['gentle', 'Gentle'], ['medium', 'Medium'], ['active', 'Active']];
-const FM = [['any', 'Any motion'], ['hold', 'Hold still'], ['roll', 'Roll'], ['pitch', 'Pitch'], ['twist', 'Twist']];
+const FD = [['all', 'Any'], ['gentle', 'Gentle'], ['medium', 'Medium'], ['active', 'Active']];
+const FM = [['hold', 'Hold still'], ['roll', 'Roll (side to side)'], ['pitch', 'Pitch (toward / away)'], ['twist', 'Twist']];
+const MN = { hold: 'Hold still', roll: 'Roll', pitch: 'Pitch', twist: 'Twist' };
 function chipRow(el, opts, cur, on) { el.innerHTML = opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'sel' : ''}">${l}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { el.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); on(b.dataset.v); })); }
 function applyFilter() {
-  let n = 0;
-  cards.forEach(c => { const g = GAMES[c.dataset.k], f = S.filt; const ok = (f.d === 'all' || (f.d === 'fav' ? S.fav.includes(g.id) : g.diff === f.d)) && (f.m === 'any' || g.moves.includes(f.m)); c.classList.toggle('cards-hidden', !ok); n += ok; });
+  let n = 0; const f = S.filt;
+  cards.forEach(c => { const g = GAMES[c.dataset.k]; const ok = (f.d === 'all' || g.diff === f.d) && f.m.every(m => g.moves.includes(m)) && (!f.fav || S.fav.includes(g.id)); c.classList.toggle('cards-hidden', !ok); n += ok; });
   $('fNone').hidden = n > 0;
+  const parts = [f.d !== 'all' ? f.d[0].toUpperCase() + f.d.slice(1) : '', f.m.map(m => MN[m]).join(' + '), f.fav ? '★ Favorites' : ''].filter(Boolean);
+  $('fSum').textContent = parts.length ? parts.join(' · ') : 'Filter games'; $('fCnt').textContent = `${n} of ${GAMES.length}`;
+  $('fClr').hidden = !parts.length; $('fDone').textContent = n ? `Show ${n} game${n > 1 ? 's' : ''}` : 'No games match';
 }
-chipRow($('fD'), FD, S.filt.d, v => { S.filt.d = v; saveS(); applyFilter(); });
-chipRow($('fM'), FM, S.filt.m, v => { S.filt.m = v; saveS(); applyFilter(); });
-paintFavs(); applyFilter();
+function paintFilters() {
+  chipRow($('fD'), FD, S.filt.d, v => { S.filt.d = v; saveS(); applyFilter(); });
+  $('fM').innerHTML = FM.map(([v, l]) => `<button data-v="${v}" aria-pressed="${S.filt.m.includes(v)}" class="${S.filt.m.includes(v) ? 'sel' : ''}">${l}</button>`).join('');
+  $('fM').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const v = b.dataset.v; S.filt.m = S.filt.m.includes(v) ? S.filt.m.filter(x => x !== v) : [...S.filt.m, v]; b.classList.toggle('sel'); b.setAttribute('aria-pressed', S.filt.m.includes(v)); saveS(); applyFilter(); }));
+  $('fFav').checked = S.filt.fav;
+}
+const openF = on => { $('fPanel').hidden = !on; $('fBtn').setAttribute('aria-expanded', on); };
+$('fBtn').addEventListener('click', () => openF($('fPanel').hidden));
+$('fDone').addEventListener('click', () => openF(false));
+$('fFav').addEventListener('change', e => { S.filt.fav = e.target.checked; saveS(); applyFilter(); });
+$('fClr').addEventListener('click', () => { S.filt = { d: 'all', m: [], fav: false }; saveS(); paintFilters(); applyFilter(); });
+paintFilters(); paintFavs(); applyFilter();
 // phone position chips for a set of games; returns the chosen orientation via S.ori
 function oriChips(el, detEl, noteEl, games) {
   const d = detectOri(), can = o => games.every(g => g.oris.includes(o)) || (games.length > 1 && games.some(g => g.oris.includes(o)));
